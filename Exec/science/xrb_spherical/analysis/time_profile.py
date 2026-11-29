@@ -12,21 +12,24 @@ from functools import partial
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 # Set some fontsize settings
-SMALL_SIZE = 18
-MEDIUM_SIZE = 24
-BIGGER_SIZE = 28
+SMALL_SIZE = 16
+MEDIUM_SIZE = 20
+BIGGER_SIZE = 22
+MAJOR_TICK_SIZE = 5
+MINOR_TICK_SIZE = 3
 
-plt.rc('font', size=SMALL_SIZE)
-plt.rc('axes', titlesize=SMALL_SIZE)
-plt.rc('axes', labelsize=MEDIUM_SIZE)
-plt.rc('xtick', labelsize=SMALL_SIZE)
-plt.rc('ytick', labelsize=SMALL_SIZE)
-plt.rc('legend', fontsize=SMALL_SIZE)
-plt.rc('figure', titlesize=BIGGER_SIZE)
-plt.rc('xtick.major', size=7, width=2)
-plt.rc('xtick.minor', size=5, width=1)
-plt.rc('ytick.major', size=7, width=2)
-plt.rc('ytick.minor', size=5, width=1)
+plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
+plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
+plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
+plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
+plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
+plt.rc('xtick.major', size=MAJOR_TICK_SIZE, width=1.5)
+plt.rc('xtick.minor', size=MINOR_TICK_SIZE, width=1)
+plt.rc('ytick.major', size=MAJOR_TICK_SIZE, width=1.5)
+plt.rc('ytick.minor', size=MINOR_TICK_SIZE, width=1)
+plt.rcParams.update({'lines.linewidth': 2.5})
 
 def get_zone_fields(fname, r0, theta0, field_list, include_rates=False):
     """Given a fname and  radial and theta position,
@@ -179,7 +182,7 @@ if __name__ == '__main__':
     if args.data is None:
         data = get_weight_fields_concurrent(args.fnames,
                                             r0=args.radial, theta0=args.theta,
-                                            field_list=['Temp', 'enuc', "X(H1)", "X(He4)", "X(C12)"],
+                                            field_list=['Temp', "density", 'enuc', "X(H1)", "X(He4)", "X(C12)"],
                                             include_rates=True,
                                             output=args.output,
                                             max_workers=args.jobs)
@@ -198,32 +201,69 @@ if __name__ == '__main__':
     r2 = data["c12(p,g)n13"]
     r3 = data["c12(a,g)o16"]
 
-    # Do Plotting
-    fig, ax = plt.subplots()
-    ax.set_xlabel('time [ms]')
+    rho = data["density"]
+    temp = data["Temp"]
+
+    # Do Plotting. Top panel for variables, bottom panel for Temp/density
+    fig, (ax, ax2) = plt.subplots(2, 1, figsize=(7, 10), sharex=True,
+                                  gridspec_kw={"height_ratios": [3, 1], "hspace": 0.05})
+
     ax.plot(time_array, r1, color='tab:purple', linestyle="-", linewidth=3,
             label=r'$\alpha(\alpha \alpha, \gamma) {}^{12}\mathrm{C}$')
     ax.plot(time_array, r2, color='tab:orange', linestyle="-", linewidth=3,
             label=r'${}^{12}\mathrm{C}(p, \gamma) {}^{13}\mathrm{N}$')
     ax.plot(time_array, r3, color='tab:cyan', linestyle="-", linewidth=3,
-            label=r'${}^{12}\mathrm{C}(\alpha , \gamma) {}^{12}\mathrm{C}$')
+            label=r'${}^{12}\mathrm{C}(\alpha , \gamma) {}^{16}\mathrm{O}$')
     ax.set_yscale("log")
     ax.set_ylim(1e-16, None)
     ax.set_ylabel(r'Reaction Flux [$s^{-1}$]')
 
     ax_twin = ax.twinx()
-    ax_twin.plot(time_array, X_H1, color='tab:blue', linestyle="--", linewidth=3, label=r'$X({}^{1}\mathrm{H}$')
-    ax_twin.plot(time_array, X_He4, color='tab:red', linestyle="--", linewidth=3, label=r'$X({}^{4}\mathrm{He}$')
-    ax_twin.plot(time_array, X_C12, color='tab:green', linestyle="--", linewidth=3, label=r'$X({}^{12}\mathrm{C}$')
+    ax_twin.plot(time_array, X_H1, color='tab:blue', linestyle="--", linewidth=3, label=r'$X({}^{1}\mathrm{H})$')
+    ax_twin.plot(time_array, X_He4, color='tab:red', linestyle="--", linewidth=3, label=r'$X({}^{4}\mathrm{He})$')
+    ax_twin.plot(time_array, X_C12, color='tab:green', linestyle="--", linewidth=3, label=r'$X({}^{12}\mathrm{C})$')
     ax_twin.set_ylabel(r'X')
     ax_twin.set_yscale("log")
-    ax_twin.set_ylim([1e-10, 1.1])
-    # Combine legend
+    ax_twin.set_ylim([1e-10, 1.2])
+
+    ax2.plot(time_array, temp, color='tab:red', linestyle="-", linewidth=3, label=r"T")
+    ax2.set_ylabel("Temp [K]")
+    ax2.set_yscale("log")
+    ax2.set_ylim([2e8, None])
+
+    ax2_twin = ax2.twinx()
+    ax2_twin.plot(time_array, rho, color='tab:blue', linestyle="-", linewidth=3, label=r"$\rho$")
+    ax2_twin.set_ylabel(r"$\rho$ [g $cm^{-3}$]")
+    ax2_twin.set_yscale("log")
+    ax2_twin.set_ylim([5e3, None])
+
+    ax2.set_xlabel('time [ms]')
+
+    # Combine top legend
     lines1, labels1 = ax.get_legend_handles_labels()
     lines2, labels2 = ax_twin.get_legend_handles_labels()
     ax.legend(lines1 + lines2, labels1 + labels2,
               loc='lower right', frameon=False)
 
+    # Combine bottom legend
+    lines1, labels1 = ax2.get_legend_handles_labels()
+    lines2, labels2 = ax2_twin.get_legend_handles_labels()
+    ax2.legend(lines1 + lines2, labels1 + labels2,
+               loc='best', frameon=False)
+
+    # Top panel
+    ax.tick_params(axis="both", direction="in", which="both",
+                   top=True, bottom=True, left=True, right=False)
+
+    ax_twin.tick_params(axis="y", direction="in", which="both",
+                        left=False, right=True)
+
+    # Bottom panel
+    ax2.tick_params(axis="both", direction="in", which="both",
+                    top=True, bottom=True, left=True, right=False)
+
+    ax2_twin.tick_params(axis="y", direction="in", which="both",
+                         left=False, right=True)
+
     fig.tight_layout()
-    fig.set_size_inches(8, 8)
     fig.savefig("rate_profile.png", bbox_inches="tight")
